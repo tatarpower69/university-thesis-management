@@ -1,0 +1,350 @@
+openapi: 3.0.0
+info:
+  title: AITU Military Thesis Management API
+  description: REST API specification for the University Final-Year Project Management System (UFPMS).
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local Docker Development Server
+
+security:
+  - BearerAuth: []
+
+paths:
+  /api/auth/register:
+    post:
+      summary: Register a new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - first_name
+                - last_name
+                - role
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+                role:
+                  type: string
+                  enum: [student, supervisor, reviewer, admin]
+      responses:
+        '201':
+          description: User registered successfully
+        '400':
+          description: Invalid input details
+        '409':
+          description: Email already registered
+
+  /api/auth/login:
+    post:
+      summary: Authenticate user and return JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful
+        '401':
+          description: Invalid credentials
+
+  /api/auth/me:
+    get:
+      summary: Get current authenticated user details
+      responses:
+        '200':
+          description: Current user profile
+        '401':
+          description: Missing or invalid token
+
+  /api/users:
+    get:
+      summary: List users (filterable by role)
+      parameters:
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [student, supervisor, reviewer, admin]
+      responses:
+        '200':
+          description: List of users
+
+  /api/topics:
+    get:
+      summary: List all thesis topics
+      responses:
+        '200':
+          description: List of topics
+    post:
+      summary: Create a new topic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - description
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                supervisor_id:
+                  type: integer
+      responses:
+        '201':
+          description: Topic created
+
+  /api/topics/{id}/claim:
+    post:
+      summary: Request to claim an available topic
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Topic claim requested
+
+  /api/topics/{id}/approve:
+    post:
+      summary: Approve or reject topic claim/proposal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approved:
+                  type: boolean
+      responses:
+        '200':
+          description: Decision updated
+
+  /api/assignments:
+    get:
+      summary: List all student academic pairings
+      responses:
+        '200':
+          description: List of pairings
+    post:
+      summary: Assign student to supervisor/reviewer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - student_id
+                - supervisor_id
+                - academic_year
+              properties:
+                student_id:
+                  type: integer
+                supervisor_id:
+                  type: integer
+                reviewer_id:
+                  type: integer
+                academic_year:
+                  type: string
+      responses:
+        '200':
+          description: Pairing created/updated
+
+  /api/students/{id}/milestones:
+    get:
+      summary: Get student milestone progress
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of milestones
+
+  /api/submissions:
+    get:
+      summary: Get submission history
+      responses:
+        '200':
+          description: List of submissions
+    post:
+      summary: Upload a thesis document
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - title
+                - file_type
+                - file
+              properties:
+                title:
+                  type: string
+                file_type:
+                  type: string
+                  enum: [proposal, progress_report, draft, final]
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: File uploaded successfully
+
+  /api/submissions/{id}/download:
+    get:
+      summary: Download submission binary file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Binary file stream
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+
+  /api/reviews:
+    post:
+      summary: Submit review feedback for a document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - submission_id
+                - comments
+                - status
+              properties:
+                submission_id:
+                  type: integer
+                comments:
+                  type: string
+                score:
+                  type: integer
+                status:
+                  type: string
+                  enum: [approved, revision_requested]
+      responses:
+        '201':
+          description: Review created
+
+  /api/defenses:
+    get:
+      summary: Get defense schedule
+      responses:
+        '200':
+          description: List of defenses
+    post:
+      summary: Schedule a defense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - student_id
+                - defense_date
+                - location
+                - committee_members
+              properties:
+                student_id:
+                  type: integer
+                defense_date:
+                  type: string
+                  format: date-time
+                location:
+                  type: string
+                committee_members:
+                  type: string
+      responses:
+        '200':
+          description: Defense scheduled
+
+  /api/evaluations:
+    post:
+      summary: Submit defense score
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - defense_id
+                - score
+              properties:
+                defense_id:
+                  type: integer
+                score:
+                  type: integer
+                comments:
+                  type: string
+      responses:
+        '200':
+          description: Score recorded
+
+  /api/reports:
+    get:
+      summary: Get statistics and completion reports
+      responses:
+        '200':
+          description: System analytics data
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
